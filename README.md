@@ -67,3 +67,11 @@ We will split a service into its own repository if it needs a separate team, a s
 ## Getting started
 
 Local setup instructions will be added with the first walking skeleton.
+
+
+## Teammates
+
+Jeet Burman
+Samrajnee Bhattacharjee
+Soumyajit Poddar
+Sony Dey
