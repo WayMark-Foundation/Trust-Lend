@@ -72,6 +72,6 @@ Local setup instructions will be added with the first walking skeleton.
 ## Teammates
 
 - Jeet Burman
-- Samrajnee Bhattacharjee
+- **Samrajnee Bhattacharjee**
 - **Soumyajit Poddar**
 - Sony Dey
