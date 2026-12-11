@@ -47,3 +47,19 @@ open a PR to `WayMark-Foundation/Trust-Lend`. Jeet reviews and merges. One task 
 Paste this file plus your task brief. Ask it to follow the rules above, to keep changes
 inside the listed files, and to explain what it did in plain English. Do not accept
 code you do not understand: ask it to explain until you can explain it yourself.
+
+## Service package conventions (TypeScript)
+- ESM (`"type": "module"`), TypeScript strict, Node 22+, Express 5, Zod for validation, Vitest + supertest for tests, tsx for dev.
+- Package scripts: `dev` (`tsx watch src/index.ts`), `build` (`tsc`), `typecheck` (`tsc --noEmit`), `test` (`vitest run`).
+- Layout: `src/app.ts` exports `createApp()` (no listen), `src/index.ts` starts the server, `src/routes/`, `src/lib/`, `tests/`.
+- Port comes from env `PORT`, defaulting to the port in the table above.
+- If `X-Correlation-Id` is missing, generate one with `crypto.randomUUID()`.
+- Unknown routes return 404 with error code `NOT_FOUND`, in the standard error format.
+- Install a dependency with `pnpm --filter <package-name> add <dep>` from the repo root.
+
+## Frontend rules (web/)
+- Next.js app router, TypeScript, Tailwind. Pages in `web/src/app/`, components in `web/src/components/<area>/`.
+- Use shared components from `web/src/components/ui` (Button, Card, Input, Badge, Table, PageHeader). Do not invent new colours.
+- Theme colours (defined in Tailwind): `bg` #F6F3EC, `card` #E1F3EC, `brand` #0B5A44, `warn` #B7791F, `warnBg` #FAEBD7, `text` #333333.
+- Mock data goes in `web/src/mocks/`. Money is integer paise, shown with `formatRupees()` from `web/src/lib/format.ts`.
+- Do not call the backend directly until Jeet says so.
