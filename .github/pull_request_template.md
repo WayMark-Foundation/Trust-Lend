@@ -1,11 +1,8 @@
-## What does this PR do? (plain English, 2-4 sentences)
+Closes #
 
-## Which task is this for?
+## What changed
 
-## How did you test it? (paste output or attach a screenshot)
+## How it was tested (paste output or attach a screenshot)
 
-## Checklist
-- [ ] I changed only files listed in my task
-- [ ] No secrets, passwords or real personal data are included
-- [ ] I can explain every part of this change if asked
-- [ ] "Allow edits by maintainers" is ticked
+- [ ] Only files named in the issue were changed
+- [ ] No secrets or real personal data
