@@ -74,4 +74,4 @@ Local setup instructions will be added with the first walking skeleton.
 - Jeet Burman
 - Samrajnee Bhattacharjee
 - Soumyajit Poddar
-- Sony Dey
+- **Sony Dey**
