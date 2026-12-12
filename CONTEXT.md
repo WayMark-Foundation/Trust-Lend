@@ -59,6 +59,7 @@ code you do not understand: ask it to explain until you can explain it yourself.
 - If `X-Correlation-Id` is missing, generate one with `crypto.randomUUID()`.
 - Unknown routes return 404 with error code `NOT_FOUND`, in the standard error format.
 - Install a dependency with `pnpm --filter <package-name> add <dep>` from the repo root.
+- Database access: the `pg` library with plain SQL. No Prisma, no ORM. Schema changes go in `migrations/NNN_name.sql` (applied in filename order by `pnpm --filter <pkg> migrate`). Never write personal data to logs or audit payloads.
 
 ## Frontend rules (web/)
 - Next.js app router, TypeScript, Tailwind. Pages in `web/src/app/`, components in `web/src/components/<area>/`.
