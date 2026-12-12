@@ -17,7 +17,7 @@ Aggregator framework and RBI digital lending guidelines.
 | sim | TypeScript | 4006 | mock bank + mock Account Aggregator |
 | services/scoring | Python (FastAPI) | 4007 | features, score, SHAP reasons |
 | web | Next.js | 3000 | applicant, officer, admin screens |
-| packages/* | TypeScript | | shared code (auth, errors, logger, audit-client, config) |
+packages/common | TypeScript | | shared: errors, logger, auth (JWT), audit-client, env helpers
 | contracts/ | | | OpenAPI files, event JSON Schemas. Jeet only. |
 
 ## Rules (never break these)
@@ -29,7 +29,7 @@ Aggregator framework and RBI digital lending guidelines.
 5. Edit only your own folder. Do not change `contracts/` or `packages/` without Jeet.
 6. IDs are UUIDs. Timestamps are ISO 8601 UTC. JSON keys are camelCase. DB columns are snake_case.
 7. The AI may explain a decision but never change it. Explanations must match real SHAP reasons.
-8. Every important action sends an audit event through `packages/audit-client`.
+8. Every important action sends an audit event through `@trustlend/common`.
 
 ## Shared conventions
 - Auth: `Authorization: Bearer <JWT>`. RS256, issuer `trustlend-identity`, audience `trustlend`.
