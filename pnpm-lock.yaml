@@ -1,6 +1,9 @@
-packages:
-  - "services/*"
-  - "packages/*"
-  - "sim"
-  - "web"
-  - "tools/*"
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .: {}

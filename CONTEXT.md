@@ -50,7 +50,10 @@ code you do not understand: ask it to explain until you can explain it yourself.
 
 ## Service package conventions (TypeScript)
 - ESM (`"type": "module"`), TypeScript strict, Node 22+, Express 5, Zod for validation, Vitest + supertest for tests, tsx for dev.
-- Package scripts: `dev` (`tsx watch src/index.ts`), `build` (`tsc`), `typecheck` (`tsc --noEmit`), `test` (`vitest run`).
+- Scripts: `dev` is `tsx watch src/index.ts`, `test` is `vitest run`, and both `build` and `typecheck` are `tsc --noEmit`. There is no compile step: services run TypeScript directly through `tsx`.
+- Every `tsconfig.json` starts with `"extends": "../../tsconfig.base.json"` (adjust the number of `../` for the folder depth).
+- Shared packages export their TypeScript source directly (`"main": "./src/index.ts"`), so no build is needed before a service can use them.
+- Relative imports in our own code don't need a file extension, for example `import { x } from "./lib/x"`.
 - Layout: `src/app.ts` exports `createApp()` (no listen), `src/index.ts` starts the server, `src/routes/`, `src/lib/`, `tests/`.
 - Port comes from env `PORT`, defaulting to the port in the table above.
 - If `X-Correlation-Id` is missing, generate one with `crypto.randomUUID()`.
