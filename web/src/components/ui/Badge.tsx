@@ -3,9 +3,9 @@ import type { ReactNode } from "react";
 type Tone = "success" | "warn" | "neutral";
 
 const tones: Record<Tone, string> = {
-  success: "bg-card text-brand",
+  success: "bg-accent text-brand",
   warn: "bg-warn-bg text-warn",
-  neutral: "bg-black/5 text-text",
+  neutral: "bg-secondary/25 text-text",
 };
 
 export function Badge({ tone = "neutral", children }: { tone?: Tone; children: ReactNode }) {
