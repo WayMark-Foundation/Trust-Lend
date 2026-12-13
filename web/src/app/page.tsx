@@ -1,5 +1,12 @@
-import { PageHeader } from "@/components/ui";
+import { Hero } from "@/components/landing/Hero";
+import { HowItWorks } from "@/components/landing/HowItWorks";
 
 export default function HomePage() {
-  return <PageHeader title="TrustLend" subtitle="Landing page placeholder (issue W2)." />;
+  return (
+    <div className="flex flex-col gap-12">
+      <Hero />
+      <HowItWorks />
+      <p className="text-sm text-text/70">Prototype using synthetic data only.</p>
+    </div>
+  );
 }
