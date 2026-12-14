@@ -2,7 +2,7 @@
 
 Python (FastAPI) service that will turn an applicant's cash-flow features into a score with explainable reasons.
 
-**Status: stub.** `POST /score` returns a fixed response in the final shape, so other services can integrate now. The real model replaces it later.
+**Status:** `POST /features` computes real features from bank transactions. `POST /score` is still a stub that returns a fixed response in the final shape, so other services can integrate now. The real model replaces it later.
 
 - Port: `4007`
 - Requires: Python 3.11 or newer
@@ -49,7 +49,7 @@ From `services/scoring` with the virtual environment active:
 pytest
 ```
 
-Expected: `3 passed`. A Starlette deprecation warning about `httpx` may appear. It is harmless.
+Expected: `12 passed`. A Starlette deprecation warning about `httpx` may appear. It is harmless.
 
 ## API
 
@@ -58,6 +58,41 @@ Expected: `3 passed`. A Starlette deprecation warning about `httpx` may appear. 
 ```json
 { "status": "ok", "service": "scoring" }
 ```
+
+### `POST /features`
+
+Turns bank transactions into the four features the model uses.
+
+Request (`amountPaise` is positive for credits and negative for debits):
+
+```json
+{
+  "transactions": [
+    { "date": "2026-01-05", "amountPaise": 100000, "balancePaise": 100000, "category": "salary" },
+    { "date": "2026-01-10", "amountPaise": -40000, "balancePaise": 60000, "category": "rent" }
+  ]
+}
+```
+
+Response:
+
+```json
+{
+  "avgMonthlyIncomePaise": 100000,
+  "incomeStability": 1.0,
+  "surplusRatio": 0.6,
+  "lowBalanceDays": 0
+}
+```
+
+How the features are computed:
+
+- `avgMonthlyIncomePaise`: total credits in the categories `salary` and `gig_income`, divided by the number of distinct months in the data, rounded down to whole paise. A month with no income still counts as a month.
+- `incomeStability`: 1 minus min(1, standard deviation / mean of monthly income). The standard deviation is the population version. It is 0 when the mean is 0, and 1 when there is only one month.
+- `surplusRatio`: (income minus total debits) / income, limited to the range -1 to 1. It is 0 when income is 0. Credits outside `salary` and `gig_income`, such as refunds, are not counted as income.
+- `lowBalanceDays`: number of distinct dates whose closing balance is 50,000 paise or less. The closing balance is the `balancePaise` of the last transaction listed for that date.
+- An empty list returns all zeros.
+- `date` must be a real `YYYY-MM-DD` date, and `amountPaise` and `balancePaise` must be integers. Anything else returns `422`.
 
 ### `POST /score`
 
@@ -102,5 +137,7 @@ Validation rules:
 ## Files
 
 - `main.py`: the FastAPI app and request/response models
+- `features.py`: `compute_features`, the feature calculation
 - `requirements.txt`: dependencies
-- `tests/test_main.py`: one test per endpoint, plus an invalid-body test
+- `tests/test_main.py`: endpoint tests
+- `tests/test_features.py`: hand-calculated tests for the feature calculation

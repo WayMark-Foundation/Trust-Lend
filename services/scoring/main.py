@@ -1,8 +1,11 @@
+import datetime
 from typing import Literal
 from uuid import UUID
 
 from fastapi import FastAPI
 from pydantic import BaseModel, Field, StrictInt
+
+from features import compute_features
 
 app = FastAPI(title="TrustLend scoring service")
 
@@ -33,9 +36,26 @@ class ScoreResponse(BaseModel):
     reasons: list[Reason]
 
 
+class Transaction(BaseModel):
+    date: datetime.date
+    amountPaise: StrictInt
+    balancePaise: StrictInt
+    category: str
+
+
+class FeaturesRequest(BaseModel):
+    transactions: list[Transaction]
+
+
 @app.get("/health")
 def health():
     return {"status": "ok", "service": "scoring"}
+
+
+@app.post("/features", response_model=Features)
+def features_from_transactions(request: FeaturesRequest):
+    transactions = [tx.model_dump(mode="json") for tx in request.transactions]
+    return compute_features(transactions)
 
 
 @app.post("/score", response_model=ScoreResponse)
