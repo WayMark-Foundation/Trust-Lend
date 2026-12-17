@@ -10,6 +10,9 @@ def compute_features(transactions: list[dict]) -> dict:
 
     Each transaction is a dict with date (YYYY-MM-DD), amountPaise (credits positive,
     debits negative), balancePaise and category. Money is always integer paise.
+
+    Every credit (positive amount) counts as income, because Account Aggregator data
+    has no reliable categories.
     """
     if not transactions:
         return {
@@ -29,7 +32,7 @@ def compute_features(transactions: list[dict]) -> dict:
         monthly_income.setdefault(month, 0)
 
         amount = tx["amountPaise"]
-        if amount > 0 and tx["category"] in INCOME_CATEGORIES:
+        if amount > 0:
             monthly_income[month] += amount
         elif amount < 0:
             total_debits += -amount

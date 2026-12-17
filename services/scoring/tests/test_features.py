@@ -74,30 +74,34 @@ def test_no_income_gives_zero_stability_and_surplus():
 def test_closing_balance_uses_last_transaction_of_the_day():
     # 2026-05-02 has two transactions and closes at 110000, so it is not a low-balance day,
     # even though the balance dipped to 40000 earlier that day.
-    # The refund is a credit outside salary and gig_income, so it is not income.
-    # Income 100000, debits 60000, so surplus = 40000/100000 = 0.4.
+    # Every credit is income now, so the 70000 refund counts too.
+    # Income 100000 + 70000 = 170000 in one month, debits 60000,
+    # so surplus = (170000 - 60000)/170000 = 110000/170000.
     transactions = [
         tx("2026-05-01", 100000, 100000, "salary"),
         tx("2026-05-02", -60000, 40000, "groceries"),
         tx("2026-05-02", 70000, 110000, "refund"),
     ]
     result = compute_features(transactions)
-    assert result["avgMonthlyIncomePaise"] == 100000
-    assert result["surplusRatio"] == pytest.approx(0.4)
+    assert result["avgMonthlyIncomePaise"] == 170000
+    assert result["surplusRatio"] == pytest.approx(110000 / 170000)
     assert result["lowBalanceDays"] == 0
 
 
-def test_month_without_income_counts_as_zero():
-    # Two months in the data, but only January has income, so the average is 100000/2 = 50000.
-    # Monthly income is 100000 and 0, the mean is 50000, the standard deviation is 50000,
-    # so stability = 1 - min(1, 50000/50000) = 0.
-    # Surplus = (100000 - 20000)/100000 = 0.8.
+def test_credits_in_any_category_count_as_income():
+    # Category "other" is not salary or gig_income, but a credit is a credit.
+    # Income is 100000 in January and 100000 in February, 200000 over 2 months,
+    # so the average is 100000. Both months are equal, so stability = 1.
+    # Debits are 20000 + 20000 = 40000, so surplus = (200000 - 40000)/200000 = 0.8.
+    # Closing balances are 100000, 80000, 180000 and 160000, all above 50000, so no low days.
     transactions = [
-        tx("2026-01-10", 100000, 100000, "salary"),
-        tx("2026-02-10", -20000, 80000, "groceries"),
+        tx("2026-01-05", 100000, 100000, "other"),
+        tx("2026-01-10", -20000, 80000, "rent"),
+        tx("2026-02-05", 100000, 180000, "other"),
+        tx("2026-02-10", -20000, 160000, "rent"),
     ]
     result = compute_features(transactions)
-    assert result["avgMonthlyIncomePaise"] == 50000
-    assert result["incomeStability"] == pytest.approx(0.0)
+    assert result["avgMonthlyIncomePaise"] == 100000
+    assert result["incomeStability"] == pytest.approx(1.0)
     assert result["surplusRatio"] == pytest.approx(0.8)
     assert result["lowBalanceDays"] == 0
