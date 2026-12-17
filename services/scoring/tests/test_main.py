@@ -45,7 +45,7 @@ def test_score_returns_stub_in_final_shape():
 
 def test_score_rejects_invalid_body():
     response = client.post("/score", json={"applicantId": "not-a-uuid"})
-    assert response.status_code == 422
+    assert response.status_code == 400
 
 
 def test_features_endpoint_computes_from_transactions():
@@ -85,5 +85,5 @@ def test_features_endpoint_empty_list_returns_zeros():
 def test_features_endpoint_rejects_invalid_transaction():
     bad_date = {"date": "not-a-date", "amountPaise": 100, "balancePaise": 100, "category": "salary"}
     float_money = {"date": "2026-01-05", "amountPaise": 100.5, "balancePaise": 100, "category": "salary"}
-    assert client.post("/features", json={"transactions": [bad_date]}).status_code == 422
-    assert client.post("/features", json={"transactions": [float_money]}).status_code == 422
+    assert client.post("/features", json={"transactions": [bad_date]}).status_code == 400
+    assert client.post("/features", json={"transactions": [float_money]}).status_code == 400

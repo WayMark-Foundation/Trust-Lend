@@ -51,6 +51,21 @@ pytest
 
 Expected: `12 passed`. A Starlette deprecation warning about `httpx` may appear. It is harmless.
 
+## Errors and correlation ids
+
+Every error uses the standard body from `contracts/conventions.md`:
+
+    { "error": { "code": "...", "message": "...", "correlationId": "..." } }
+
+| Situation | Status | Code |
+| --- | --- | --- |
+| Invalid body or input | 400 | `VALIDATION_ERROR` |
+| Unknown route | 404 | `NOT_FOUND` |
+| Unexpected failure | 500 | `INTERNAL_ERROR` |
+
+The service reads `X-Correlation-Id` from the request, or creates a UUID if it is missing,
+and returns it in the `X-Correlation-Id` response header and in `error.correlationId`.
+
 ## API
 
 ### `GET /health`
