@@ -1,3 +1,4 @@
+
 from datetime import date
 from statistics import pstdev
 
@@ -5,11 +6,18 @@ INCOME_CATEGORIES = {"salary", "gig_income"}
 LOW_BALANCE_LIMIT_PAISE = 50_000
 
 
+class UnsortedTransactionsError(ValueError):
+    """Raised when transactions are not listed oldest first."""
+
+
 def compute_features(transactions: list[dict]) -> dict:
     """Turn bank transactions into the four features the scoring model uses.
 
     Each transaction is a dict with date (YYYY-MM-DD), amountPaise (credits positive,
     debits negative), balancePaise and category. Money is always integer paise.
+
+    Transactions must be listed oldest first. Dates may repeat (the last one listed for a
+    date gives that day's closing balance) but must never go backwards.
     """
     if not transactions:
         return {
@@ -23,8 +31,18 @@ def compute_features(transactions: list[dict]) -> dict:
     end_of_day_balance: dict[date, int] = {}
     total_debits = 0
 
+    previous_day = None
+
     for tx in transactions:
         day = date.fromisoformat(tx["date"])
+
+        if previous_day is not None and day < previous_day:
+            raise UnsortedTransactionsError(
+                f"transactions must be listed oldest first: {day.isoformat()} "
+                f"comes after {previous_day.isoformat()}"
+            )
+
+        previous_day = day
         month = (day.year, day.month)
         monthly_income.setdefault(month, 0)
 

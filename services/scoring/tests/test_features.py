@@ -5,8 +5,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pytest
 
-from features import compute_features
-
+from features import UnsortedTransactionsError, compute_features
 
 def tx(date, amount, balance, category):
     return {"date": date, "amountPaise": amount, "balancePaise": balance, "category": category}
@@ -101,3 +100,16 @@ def test_month_without_income_counts_as_zero():
     assert result["incomeStability"] == pytest.approx(0.0)
     assert result["surplusRatio"] == pytest.approx(0.8)
     assert result["lowBalanceDays"] == 0
+
+
+def test_backward_dates_raise_a_clear_error():
+    with pytest.raises(UnsortedTransactionsError, match="oldest first"):
+        compute_features(list(reversed(TWO_MONTHS)))
+
+
+def test_same_date_transactions_are_allowed():
+    transactions = [
+        tx("2026-05-02", -60000, 40000, "groceries"),
+        tx("2026-05-02", 70000, 110000, "refund"),
+    ]
+    assert compute_features(transactions)["lowBalanceDays"] == 0
