@@ -52,6 +52,7 @@ def test_features_endpoint_computes_from_transactions():
     # Same hand-worked example as the unit tests: income 100000 (Jan) and 60000 (Feb),
     # average 80000, stability 1 - 20000/80000 = 0.75, debits 135000 so surplus = 25000/160000,
     # and two closing balances at or below 50000.
+    # and 15 low-balance days once quiet days carry the last closing balance forward.
     body = {
         "transactions": [
             {"date": "2026-01-05", "amountPaise": 100000, "balancePaise": 120000, "category": "salary"},
@@ -68,7 +69,7 @@ def test_features_endpoint_computes_from_transactions():
     assert result["avgMonthlyIncomePaise"] == 80000
     assert result["incomeStability"] == pytest.approx(0.75)
     assert result["surplusRatio"] == pytest.approx(0.15625)
-    assert result["lowBalanceDays"] == 2
+    assert result["lowBalanceDays"] == 15
 
 
 def test_features_endpoint_empty_list_returns_zeros():
