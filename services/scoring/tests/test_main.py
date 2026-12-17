@@ -1,9 +1,13 @@
+
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import numpy as np
 import pytest
+import main
+
 from fastapi.testclient import TestClient
 
 from main import app
@@ -12,6 +16,34 @@ client = TestClient(app)
 
 APPLICANT_ID = "3f2b8c1e-5a47-4d6b-9c3e-1a2b3c4d5e6f"
 
+FEATURE_NAMES = {
+    "avgMonthlyIncomePaise",
+    "incomeStability",
+    "surplusRatio",
+    "lowBalanceDays",
+}
+
+STRONG = {
+    "avgMonthlyIncomePaise": 8_000_000,
+    "incomeStability": 0.95,
+    "surplusRatio": 0.5,
+    "lowBalanceDays": 0,
+}
+
+WEAK = {
+    "avgMonthlyIncomePaise": 800_000,
+    "incomeStability": 0.2,
+    "surplusRatio": -0.3,
+    "lowBalanceDays": 40,
+}
+
+
+def post_score(features):
+    return client.post(
+        "/score",
+        json={"applicantId": APPLICANT_ID, "features": features},
+    )
+
 
 def test_health():
     response = client.get("/health")
@@ -19,28 +51,51 @@ def test_health():
     assert response.json() == {"status": "ok", "service": "scoring"}
 
 
-def test_score_returns_stub_in_final_shape():
-    body = {
-        "applicantId": APPLICANT_ID,
-        "features": {
-            "avgMonthlyIncomePaise": 5000000,
-            "incomeStability": 0.8,
-            "surplusRatio": 0.3,
-            "lowBalanceDays": 2,
-        },
-    }
-    response = client.post("/score", json=body)
+def test_score_response_shape():
+    response = post_score(STRONG)
     assert response.status_code == 200
-    assert response.json() == {
-        "applicantId": APPLICANT_ID,
-        "score": 720,
-        "riskBand": "medium",
-        "confidence": 0.82,
-        "reasons": [
-            {"feature": "incomeStability", "direction": "up", "impact": 0.18},
-            {"feature": "lowBalanceDays", "direction": "down", "impact": 0.07},
-        ],
-    }
+
+    body = response.json()
+
+    assert body["applicantId"] == APPLICANT_ID
+    assert isinstance(body["score"], int) and 300 <= body["score"] <= 900
+    assert body["riskBand"] in {"low", "medium", "high"}
+    assert 0.5 <= body["confidence"] <= 1.0
+    assert len(body["reasons"]) == 3
+
+    for reason in body["reasons"]:
+        assert reason["feature"] in FEATURE_NAMES
+        assert reason["direction"] in {"up", "down"}
+        assert reason["impact"] >= 0
+
+    impacts = [reason["impact"] for reason in body["reasons"]]
+    assert impacts == sorted(impacts, reverse=True)
+
+
+def test_strong_profile_scores_higher_than_weak():
+    strong = post_score(STRONG).json()
+    weak = post_score(WEAK).json()
+
+    assert strong["score"] > weak["score"]
+    assert strong["riskBand"] == "low"
+    assert weak["riskBand"] == "high"
+
+
+def test_needs_review_is_absent_when_confident():
+    assert "needsReview" not in post_score(STRONG).json()
+
+
+def test_needs_review_is_added_when_confidence_is_low(monkeypatch):
+    class Unsure:
+        def predict_proba(self, row):
+            return np.array([[0.45, 0.55]])
+
+    monkeypatch.setattr(main, "model", Unsure())
+
+    body = post_score(STRONG).json()
+
+    assert body["confidence"] == pytest.approx(0.55)
+    assert body["needsReview"] is True
 
 
 def test_score_rejects_invalid_body():
@@ -62,9 +117,12 @@ def test_features_endpoint_computes_from_transactions():
             {"date": "2026-02-25", "amountPaise": -45000, "balancePaise": 45000, "category": "groceries"},
         ]
     }
+
     response = client.post("/features", json=body)
     assert response.status_code == 200
+
     result = response.json()
+
     assert result["avgMonthlyIncomePaise"] == 80000
     assert result["incomeStability"] == pytest.approx(0.75)
     assert result["surplusRatio"] == pytest.approx(0.15625)
@@ -73,6 +131,7 @@ def test_features_endpoint_computes_from_transactions():
 
 def test_features_endpoint_empty_list_returns_zeros():
     response = client.post("/features", json={"transactions": []})
+
     assert response.status_code == 200
     assert response.json() == {
         "avgMonthlyIncomePaise": 0,
@@ -83,7 +142,19 @@ def test_features_endpoint_empty_list_returns_zeros():
 
 
 def test_features_endpoint_rejects_invalid_transaction():
-    bad_date = {"date": "not-a-date", "amountPaise": 100, "balancePaise": 100, "category": "salary"}
-    float_money = {"date": "2026-01-05", "amountPaise": 100.5, "balancePaise": 100, "category": "salary"}
+    bad_date = {
+        "date": "not-a-date",
+        "amountPaise": 100,
+        "balancePaise": 100,
+        "category": "salary",
+    }
+
+    float_money = {
+        "date": "2026-01-05",
+        "amountPaise": 100.5,
+        "balancePaise": 100,
+        "category": "salary",
+    }
+
     assert client.post("/features", json={"transactions": [bad_date]}).status_code == 422
     assert client.post("/features", json={"transactions": [float_money]}).status_code == 422
