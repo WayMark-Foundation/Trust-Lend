@@ -1,7 +1,6 @@
-from datetime import date
+from datetime import date, timedelta
 from statistics import pstdev
 
-INCOME_CATEGORIES = {"salary", "gig_income"}
 LOW_BALANCE_LIMIT_PAISE = 50_000
 
 
@@ -10,6 +9,12 @@ def compute_features(transactions: list[dict]) -> dict:
 
     Each transaction is a dict with date (YYYY-MM-DD), amountPaise (credits positive,
     debits negative), balancePaise and category. Money is always integer paise.
+
+    Every credit (positive amount) counts as income, because Account Aggregator data
+    has no reliable categories.
+
+    lowBalanceDays counts every calendar day between the first and last transaction whose
+    closing balance (carried forward on days with no transaction) is at or below Rs 500.
     """
     if not transactions:
         return {
@@ -29,7 +34,7 @@ def compute_features(transactions: list[dict]) -> dict:
         monthly_income.setdefault(month, 0)
 
         amount = tx["amountPaise"]
-        if amount > 0 and tx["category"] in INCOME_CATEGORIES:
+        if amount > 0:
             monthly_income[month] += amount
         elif amount < 0:
             total_debits += -amount
@@ -52,9 +57,17 @@ def compute_features(transactions: list[dict]) -> dict:
     else:
         surplus_ratio = max(-1.0, min(1.0, (total_income - total_debits) / total_income))
 
-    low_balance_days = sum(
-        1 for balance in end_of_day_balance.values() if balance <= LOW_BALANCE_LIMIT_PAISE
-    )
+    # Walk every calendar day from the first to the last transaction date. A day with no
+    # transaction keeps the last known closing balance.
+    low_balance_days = 0
+    current_day = min(end_of_day_balance)
+    last_day = max(end_of_day_balance)
+    balance = end_of_day_balance[current_day]
+    while current_day <= last_day:
+        balance = end_of_day_balance.get(current_day, balance)
+        if balance <= LOW_BALANCE_LIMIT_PAISE:
+            low_balance_days += 1
+        current_day += timedelta(days=1)
 
     return {
         "avgMonthlyIncomePaise": total_income // months,
