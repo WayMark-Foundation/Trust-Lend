@@ -87,3 +87,14 @@ def test_features_endpoint_rejects_invalid_transaction():
     float_money = {"date": "2026-01-05", "amountPaise": 100.5, "balancePaise": 100, "category": "salary"}
     assert client.post("/features", json={"transactions": [bad_date]}).status_code == 422
     assert client.post("/features", json={"transactions": [float_money]}).status_code == 422
+
+def test_features_endpoint_rejects_newest_first_statement():
+    body = {
+        "transactions": [
+            {"date": "2026-02-03", "amountPaise": 60000, "balancePaise": 110000, "category": "gig_income"},
+            {"date": "2026-01-05", "amountPaise": 100000, "balancePaise": 120000, "category": "salary"},
+        ]
+    }
+    response = client.post("/features", json=body)
+    assert response.status_code == 422
+    assert "oldest first" in response.json()["detail"]    

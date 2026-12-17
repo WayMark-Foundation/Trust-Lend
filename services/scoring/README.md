@@ -1,3 +1,4 @@
+
 # Scoring service
 
 Python (FastAPI) service that will turn an applicant's cash-flow features into a score with explainable reasons.
@@ -93,6 +94,13 @@ How the features are computed:
 - `lowBalanceDays`: number of distinct dates whose closing balance is 50,000 paise or less. The closing balance is the `balancePaise` of the last transaction listed for that date.
 - An empty list returns all zeros.
 - `date` must be a real `YYYY-MM-DD` date, and `amountPaise` and `balancePaise` must be integers. Anything else returns `422`.
+
+## `/features` input rules
+
+- `transactions` must be listed **oldest first**.
+- Several transactions may share a date. The **last one listed** for a date gives that day's closing balance.
+- If a date is earlier than the one before it, the service returns **422** with a message such as
+  `transactions must be listed oldest first: 2026-01-05 comes after 2026-02-03`.
 
 ### `POST /score`
 

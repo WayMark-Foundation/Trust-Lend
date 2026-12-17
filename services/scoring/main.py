@@ -1,11 +1,12 @@
+
 import datetime
 from typing import Literal
 from uuid import UUID
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field, StrictInt
 
-from features import compute_features
+from features import UnsortedTransactionsError, compute_features
 
 app = FastAPI(title="TrustLend scoring service")
 
@@ -55,7 +56,10 @@ def health():
 @app.post("/features", response_model=Features)
 def features_from_transactions(request: FeaturesRequest):
     transactions = [tx.model_dump(mode="json") for tx in request.transactions]
-    return compute_features(transactions)
+    try:
+        return compute_features(transactions)
+    except UnsortedTransactionsError as error:
+        raise HTTPException(status_code=422, detail=str(error))
 
 
 @app.post("/score", response_model=ScoreResponse)
