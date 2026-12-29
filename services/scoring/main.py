@@ -16,14 +16,30 @@ from features import compute_features
 app = FastAPI(title="TrustLend scoring service")
 
 
-# Load the model once at startup.
+# Load the model lazily on first use.
 # Only load model files you trained yourself, because joblib files are pickles.
 MODEL_PATH = Path(__file__).resolve().parent / "model" / "model.joblib"
+_state: dict | None = None
 
-_bundle = joblib.load(MODEL_PATH)
-model = _bundle["model"]
-FEATURES = _bundle["features"]
-explainer = shap.TreeExplainer(model)
+
+def get_state() -> dict:
+    """Load the model on first use, so importing main never needs the model file."""
+    global _state
+
+    if _state is None:
+        if not MODEL_PATH.exists():
+            raise RuntimeError("Model file not found. Run: python ml/train.py")
+
+        bundle = joblib.load(MODEL_PATH)
+
+        _state = {
+            "model": bundle["model"],
+            "features": bundle["features"],
+            "explainer": shap.TreeExplainer(bundle["model"]),
+        }
+
+    return _state
+
 
 # Choices to confirm with the team: where the risk bands start.
 LOW_RISK_BELOW = 0.15
@@ -89,7 +105,9 @@ def _risk_band(p_default: float) -> str:
 
 
 def _top_reasons(row: np.ndarray, count: int = 3) -> list[Reason]:
-    values = explainer.shap_values(row)
+    state = get_state()
+
+    values = state["explainer"].shap_values(row)
 
     if isinstance(values, list):  # some SHAP versions return one array per class
         values = values[-1]
@@ -105,7 +123,7 @@ def _top_reasons(row: np.ndarray, count: int = 3) -> list[Reason]:
 
     return [
         Reason(
-            feature=FEATURES[i],
+            feature=state["features"][i],
             # Positive SHAP raises default risk, so it pushes the score down.
             direction="down" if contributions[i] > 0 else "up",
             impact=round(float(abs(contributions[i])), 4),
@@ -120,10 +138,15 @@ def _top_reasons(row: np.ndarray, count: int = 3) -> list[Reason]:
     response_model_exclude_none=True,
 )
 def score(request: ScoreRequest):
-    values = request.features.model_dump()
-    row = np.array([[values[name] for name in FEATURES]], dtype=float)
+    state = get_state()
 
-    p_default = float(model.predict_proba(row)[0][1])
+    values = request.features.model_dump()
+    row = np.array(
+        [[values[name] for name in state["features"]]],
+        dtype=float,
+    )
+
+    p_default = float(state["model"].predict_proba(row)[0][1])
     confidence = max(p_default, 1 - p_default)
 
     return ScoreResponse(

@@ -141,3 +141,17 @@ Validation rules:
 - `requirements.txt`: dependencies
 - `tests/test_main.py`: endpoint tests
 - `tests/test_features.py`: hand-calculated tests for the feature calculation
+
+## Tested environment
+
+- Python 3.12.6
+- Dependencies are pinned in `requirements.txt`.
+
+## Model file
+
+`services/scoring/model/model.joblib` is not committed. Generate it from the repo root:
+
+    python ml/train.py
+
+The service loads the model on the first `/score` call and fails with a clear error if the file is missing.
+Retrain whenever the pinned scikit-learn version changes, and only load model files you trained yourself.

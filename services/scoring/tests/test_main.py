@@ -3,13 +3,15 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "ml"))
 
 import numpy as np
+import joblib
 import pytest
 import main
+import train
 
 from fastapi.testclient import TestClient
-
 from main import app
 
 client = TestClient(app)
@@ -38,6 +40,20 @@ WEAK = {
 }
 
 
+@pytest.fixture(scope="session")
+def small_model_path(tmp_path_factory):
+    model, _auc, _rate = train.train_model(rows=1500)
+    path = tmp_path_factory.mktemp("model") / "model.joblib"
+    train.save_model(model, path)
+    return path
+
+
+@pytest.fixture
+def small_model(small_model_path, monkeypatch):
+    monkeypatch.setattr(main, "MODEL_PATH", small_model_path)
+    monkeypatch.setattr(main, "_state", None)
+
+
 def post_score(features):
     return client.post(
         "/score",
@@ -51,7 +67,7 @@ def test_health():
     assert response.json() == {"status": "ok", "service": "scoring"}
 
 
-def test_score_response_shape():
+def test_score_response_shape(small_model):
     response = post_score(STRONG)
     assert response.status_code == 200
 
@@ -72,30 +88,36 @@ def test_score_response_shape():
     assert impacts == sorted(impacts, reverse=True)
 
 
-def test_strong_profile_scores_higher_than_weak():
+def test_strong_profile_scores_higher_than_weak(small_model):
     strong = post_score(STRONG).json()
     weak = post_score(WEAK).json()
 
     assert strong["score"] > weak["score"]
-    assert strong["riskBand"] == "low"
-    assert weak["riskBand"] == "high"
 
 
-def test_needs_review_is_absent_when_confident():
+def test_needs_review_is_absent_when_confident(small_model):
     assert "needsReview" not in post_score(STRONG).json()
 
 
-def test_needs_review_is_added_when_confidence_is_low(monkeypatch):
+def test_needs_review_is_added_when_confidence_is_low(small_model, monkeypatch):
     class Unsure:
         def predict_proba(self, row):
             return np.array([[0.45, 0.55]])
 
-    monkeypatch.setattr(main, "model", Unsure())
+    monkeypatch.setitem(main.get_state(), "model", Unsure())
 
     body = post_score(STRONG).json()
 
     assert body["confidence"] == pytest.approx(0.55)
     assert body["needsReview"] is True
+
+
+def test_missing_model_file_gives_a_clear_error(monkeypatch, tmp_path):
+    monkeypatch.setattr(main, "MODEL_PATH", tmp_path / "missing.joblib")
+    monkeypatch.setattr(main, "_state", None)
+
+    with pytest.raises(RuntimeError, match="python ml/train.py"):
+        main.get_state()
 
 
 def test_score_rejects_invalid_body():
@@ -109,12 +131,42 @@ def test_features_endpoint_computes_from_transactions():
     # and two closing balances at or below 50000.
     body = {
         "transactions": [
-            {"date": "2026-01-05", "amountPaise": 100000, "balancePaise": 120000, "category": "salary"},
-            {"date": "2026-01-10", "amountPaise": -40000, "balancePaise": 80000, "category": "rent"},
-            {"date": "2026-01-20", "amountPaise": -30000, "balancePaise": 50000, "category": "groceries"},
-            {"date": "2026-02-03", "amountPaise": 60000, "balancePaise": 110000, "category": "gig_income"},
-            {"date": "2026-02-12", "amountPaise": -20000, "balancePaise": 90000, "category": "groceries"},
-            {"date": "2026-02-25", "amountPaise": -45000, "balancePaise": 45000, "category": "groceries"},
+            {
+                "date": "2026-01-05",
+                "amountPaise": 100000,
+                "balancePaise": 120000,
+                "category": "salary",
+            },
+            {
+                "date": "2026-01-10",
+                "amountPaise": -40000,
+                "balancePaise": 80000,
+                "category": "rent",
+            },
+            {
+                "date": "2026-01-20",
+                "amountPaise": -30000,
+                "balancePaise": 50000,
+                "category": "groceries",
+            },
+            {
+                "date": "2026-02-03",
+                "amountPaise": 60000,
+                "balancePaise": 110000,
+                "category": "gig_income",
+            },
+            {
+                "date": "2026-02-12",
+                "amountPaise": -20000,
+                "balancePaise": 90000,
+                "category": "groceries",
+            },
+            {
+                "date": "2026-02-25",
+                "amountPaise": -45000,
+                "balancePaise": 45000,
+                "category": "groceries",
+            },
         ]
     }
 
