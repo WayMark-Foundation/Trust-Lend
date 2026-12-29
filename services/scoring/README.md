@@ -164,3 +164,20 @@ Validation rules:
 - `requirements.txt`: dependencies
 - `tests/test_main.py`: endpoint tests
 - `tests/test_features.py`: hand-calculated tests for the feature calculation
+
+
+## Authentication and audit
+
+`/features` and `/score` accept only a service token from `lending`: `Authorization: Bearer <JWT>`,
+RS256, issuer `trustlend-identity`, audience `trustlend`, with `exp` and `sub`, `role` = `service`
+and `sub` = `lending`. A missing, expired or badly signed token returns 401 `UNAUTHORIZED`;
+a user token or a service token from another service returns 403 `FORBIDDEN`. `/health` is open.
+
+Environment variables:
+
+- `JWT_PUBLIC_KEY_B64`: base64 of the identity service's public key PEM (required)
+- `REVIEW_AUDIT_URL`: default `http://localhost:4005`
+- `AUDIT_SERVICE_KEY`: shared secret sent as `X-Service-Key`
+
+`/score` sends a `score.computed` audit event (applicant id, band, confidence). It makes 3 attempts
+with an 8 second timeout and never fails the request if the audit service is down.
