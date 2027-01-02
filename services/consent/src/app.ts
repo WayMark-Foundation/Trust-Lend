@@ -24,6 +24,16 @@ export interface AppDeps {
 const DAY = 86_400_000;
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
+/** The last 6 complete calendar months, in UTC: first day 6 months back to the last day of last month. */
+export function scoringWindow(now: Date): { fromDate: string; toDate: string } {
+  const year = now.getUTCFullYear();
+  const month = now.getUTCMonth();
+  return {
+    fromDate: ymd(new Date(Date.UTC(year, month - 6, 1))),
+    toDate: ymd(new Date(Date.UTC(year, month, 0))),
+  };
+}
+
 const createSchema = z
   .strictObject({
     purpose: z.enum(["loan_scoring", "listing_to_lenders"]),
@@ -84,8 +94,7 @@ export function createApp(deps: AppDeps) {
     let fromDate: string | null = null;
     let toDate: string | null = null;
     if (body.purpose === "loan_scoring") {
-      fromDate = ymd(new Date(now.getTime() - 210 * DAY));
-      toDate = ymd(now);
+          ({ fromDate, toDate } = scoringWindow(now));
       const created = await deps.sim.createConsent(
         { accountId: body.accountId as string, purpose: body.purpose, fromDate, toDate, expiresAt: expiresAt.toISOString() },
         correlationId,
