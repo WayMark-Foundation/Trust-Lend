@@ -33,8 +33,8 @@ function memoryRepo(): ConsentRepo & { rows: Consent[] } {
   };
 }
 
-function setup() {
-  let clock = new Date("2026-12-28T10:00:00.000Z");
+function setup(start = "2026-12-28T10:00:00.000Z") {
+  let clock = new Date(start);
   const repo = memoryRepo();
   const sim = {
     createConsent: vi.fn(async () => ({ consentHandle: "handle-1" })),
@@ -73,12 +73,28 @@ describe("consent service", () => {
     expect(res.body.status).toBe("ACTIVE");
     expect(res.body.expiresAt).toBe("2027-01-27T10:00:00.000Z");
     expect(ctx.sim.createConsent).toHaveBeenCalledWith(
-      expect.objectContaining({ accountId: "acc-riya", fromDate: "2026-06-01", toDate: "2026-12-28" }),
+      expect.objectContaining({ accountId: "acc-riya", fromDate: "2026-06-01", toDate: "2026-11-30" }),
       expect.any(String),
       USER_A,
     );
     expect(ctx.sim.approve).toHaveBeenCalledWith("handle-1", expect.any(String), USER_A);
     expect(ctx.emitAudit).toHaveBeenCalledWith(expect.objectContaining({ action: "consent.created", actorId: USER_A }));
+  });
+
+  it.each([
+    ["2027-01-15T10:00:00.000Z", "2026-07-01", "2026-12-31"],
+    ["2027-01-01T00:00:00.000Z", "2026-07-01", "2026-12-31"],
+    ["2026-12-31T23:59:59.000Z", "2026-06-01", "2026-11-30"],
+    ["2026-03-10T10:00:00.000Z", "2025-09-01", "2026-02-28"],
+  ])("uses the last 6 complete calendar months when now is %s", async (now, fromDate, toDate) => {
+    const ctx = setup(now);
+    const res = await create(ctx);
+    expect(res.status).toBe(201);
+    expect(ctx.sim.createConsent).toHaveBeenCalledWith(
+      expect.objectContaining({ fromDate, toDate }),
+      expect.any(String),
+      USER_A,
+    );
   });
 
   it("rejects a duration other than 7, 30 or 90", async () => {
